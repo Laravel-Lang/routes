@@ -33,6 +33,14 @@ abstract class Middleware
      */
     public function __invoke(Request $request, Closure $next)
     {
+        $sessionKey = $this->routeConfig->name->session;
+        $attribute  = $this->sessionLocaleAttribute();
+
+        // Later middleware must see the session value that came in with the request.
+        if ($request->hasSession() && ! $request->attributes->has($attribute)) {
+            $request->attributes->set($attribute, $request->getSession()->get($sessionKey));
+        }
+
         try {
             $this->apply($request);
         } catch (UnknownLocaleException) {
@@ -76,6 +84,11 @@ abstract class Middleware
         Locales::set($locale);
 
         session()->put($this->routeConfig->name->session, $locale);
+    }
+
+    protected function sessionLocaleAttribute(): string
+    {
+        return self::class . '.session.' . $this->routeConfig->name->session;
     }
 
     protected function event(LocaleData $locale): void

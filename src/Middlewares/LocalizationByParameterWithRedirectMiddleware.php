@@ -10,8 +10,10 @@ use Illuminate\Http\Request;
 use LaravelLang\Locales\Facades\Locales;
 
 use function array_merge;
+use function explode;
 use function in_array;
 use function response;
+use function str_contains;
 
 class LocalizationByParameterWithRedirectMiddleware extends Middleware
 {
@@ -24,7 +26,7 @@ class LocalizationByParameterWithRedirectMiddleware extends Middleware
     public function __invoke(Request $request, Closure $next)
     {
         if ($this->present($request) && $this->invalidParameter($request) && ($name = $this->routeName($request))) {
-            return $this->redirect($name, $this->parameters($request));
+            return $this->preserveRequest($request, $this->redirect($name, $this->parameters($request)));
         }
 
         return parent::__invoke($request, $next);
@@ -75,6 +77,26 @@ class LocalizationByParameterWithRedirectMiddleware extends Middleware
     protected function redirect(string $name, array $parameters): RedirectResponse
     {
         return response()->redirectToRoute($name, $parameters);
+    }
+
+    protected function preserveRequest(Request $request, RedirectResponse $redirect): RedirectResponse
+    {
+        if (! $request->isMethod('GET') && ! $request->isMethod('HEAD')) {
+            $redirect->setStatusCode(307);
+        }
+
+        $query = $request->server->get('QUERY_STRING');
+
+        if (is_string($query) && $query !== '') {
+            $parts     = explode('#', $redirect->getTargetUrl(), 2);
+            $url       = $parts[0];
+            $fragment  = $parts[1] ?? null;
+            $separator = str_contains($url, '?') ? '&' : '?';
+
+            $redirect->setTargetUrl($url . $separator . $query . ($fragment === null ? '' : '#' . $fragment));
+        }
+
+        return $redirect;
     }
 
     protected function defaultLocale(): string

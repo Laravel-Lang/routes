@@ -18,9 +18,7 @@ class LocalizationBySessionMiddleware extends Middleware
             return null;
         }
 
-        $locale = $request->getSession()->get(
-            $this->routeConfig->name->session
-        );
+        $locale = $request->attributes->get($this->sessionLocaleAttribute());
 
         if ($locale !== null && ! is_int($locale) && ! is_string($locale)) {
             throw InvalidLocaleInputException::forSession();
