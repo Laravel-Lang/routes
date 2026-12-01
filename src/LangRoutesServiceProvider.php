@@ -15,7 +15,7 @@ class LangRoutesServiceProvider extends BaseServiceProvider
     {
         Route::macro(
             name: 'localizedGroup',
-            macro: static fn (Closure $callback) => LocalizationRoute::group($callback)
+            macro: fn (Closure $callback) => LocalizationRoute::group($callback)
         );
     }
 }
