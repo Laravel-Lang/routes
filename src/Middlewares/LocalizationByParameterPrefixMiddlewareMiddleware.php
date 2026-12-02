@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LaravelLang\Routes\Middlewares;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -11,6 +12,8 @@ use LaravelLang\Locales\Facades\Locales;
 use LaravelLang\Routes\Services\RouteService;
 
 use function is_string;
+use function LaravelLang\Routes\localizedRoute;
+use function response;
 use function strlen;
 use function substr;
 
@@ -42,10 +45,29 @@ class LocalizationByParameterPrefixMiddlewareMiddleware extends LocalizationByPa
 
     protected function invalidParameter(Request $request): ?bool
     {
-        return ! $this->hasParameter($request)
-            || ! $this->trim($this->detect($request))
-            || ! $this->isInstalled($this->detect($request))
-            || $this->isDefault($this->detect($request));
+        $locale = $this->detect($request);
+
+        if (! $this->hasParameter($request) || ! $this->trim($locale) || ! $this->isInstalled($locale)) {
+            return true;
+        }
+
+        $name = $this->routeName($request);
+
+        return $this->isDefault($locale)
+            && ($name === null || RouteService::canUseUnprefixedRoute($name, $this->parameters($request)));
+    }
+
+    /** @param array<array-key, mixed> $parameters */
+    protected function redirect(string $name, array $parameters): RedirectResponse
+    {
+        if (RouteService::canUseUnprefixedRoute($name, $parameters)) {
+            return parent::redirect($name, $parameters);
+        }
+
+        return response()->redirectTo(localizedRoute($name, [
+            $this->routeConfig->name->parameter => Locales::fallback(),
+            ...$parameters,
+        ]));
     }
 
     protected function isDefault(bool|float|int|string|null $locale): bool

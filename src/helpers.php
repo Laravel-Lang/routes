@@ -43,14 +43,18 @@ if (! function_exists('\LaravelLang\Routes\localizedRoute')) {
         $localizedPrefix = $namedRoute?->getAction(RouteService::LocalizedPrefixAttribute);
 
         if ($config->hide && Locales::isInstalled($value) && Locales::toAlias($value) === Locales::fallback()) {
-            unset($parameters[$locale]);
+            $unprefixedRoute      = $route;
+            $unprefixedParameters = $parameters;
+            unset($unprefixedParameters[$locale]);
 
             if (is_string($localizedPrefix)) {
-                $defaultRoute = $parent . Str::after($suffix, $localizedPrefix);
-                $route        = Route::has($defaultRoute) ? $defaultRoute : $route;
+                $defaultRoute    = $parent . Str::after($suffix, $localizedPrefix);
+                $unprefixedRoute = Route::has($defaultRoute) ? $defaultRoute : $route;
             }
 
-            return route($route, $parameters, $absolute);
+            if (RouteService::canUseUnprefixedRoute($unprefixedRoute, $unprefixedParameters)) {
+                return route($unprefixedRoute, $unprefixedParameters, $absolute);
+            }
         }
 
         if ($value instanceof LocaleData) {
